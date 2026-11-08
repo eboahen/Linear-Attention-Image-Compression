@@ -1,0 +1,10 @@
+torch>=2.1
+torchvision
+compressai>=1.2.4
+einops
+timm
+pytorch-msssim
+numpy
+pillow
+matplotlib
+gdown

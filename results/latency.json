@@ -1,0 +1,21 @@
+{
+  "note": "Measured in Colab (CPU, forward pass, TCM-Small, 512x768 image). breakdown_s: one thread, one session; variants: 3 timed runs after 1 warm-up, std not recorded. Re-run scripts/profile_latency.py with --runs 10 to refresh.",
+  "threads": 1,
+  "image": [512, 768],
+  "breakdown_s": {
+    "analysis g_a": 3.64,
+    "synthesis g_s": 4.34,
+    "hyper-analysis h_a": 0.01,
+    "hyper-synthesis": 0.10,
+    "entropy attention (SWAtten)": 0.85,
+    "entropy convs (cc + lrp)": 1.07,
+    "remainder (coding, misc.)": 0.25,
+    "total": 10.26
+  },
+  "variants": {
+    "none":       {"layers_swapped": 0,  "mean_s": 11.04, "std_s": null, "runs": 3, "change_pct": 0.0},
+    "entropy":    {"layers_swapped": 20, "mean_s": 11.06, "std_s": null, "runs": 3, "change_pct": 0.1},
+    "transforms": {"layers_swapped": 18, "mean_s": 8.76,  "std_s": null, "runs": 3, "change_pct": -20.7},
+    "all":        {"layers_swapped": 38, "mean_s": 8.55,  "std_s": null, "runs": 3, "change_pct": -22.6}
+  }
+}

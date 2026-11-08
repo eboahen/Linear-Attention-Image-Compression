@@ -1,0 +1,7 @@
+third_party/
+checkpoints/*.tar
+data/
+runs/
+figures/
+__pycache__/
+*.pyc

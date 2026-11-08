@@ -1,0 +1,2 @@
+checkpoint,bpp,psnr,msssim_db
+tcm_n128_lambda0.05.pth.tar,0.872,38.04,20.5477

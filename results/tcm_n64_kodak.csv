@@ -1,0 +1,7 @@
+checkpoint,bpp,psnr,msssim_db
+tcm_n64_lambda0.0025.pth.tar,0.162,30.04,12.6893
+tcm_n64_lambda0.0035.pth.tar,0.204,30.86,13.5299
+tcm_n64_lambda0.0067.pth.tar,0.312,32.53,15.2597
+tcm_n64_lambda0.013.pth.tar,0.455,34.14,17.0182
+tcm_n64_lambda0.025.pth.tar,0.653,36.06,18.74
+tcm_n64_lambda0.05.pth.tar,0.899,37.98,20.5153
