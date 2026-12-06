@@ -6,19 +6,24 @@ shifted-window attention with linear attention ([Katharopoulos et al., 2020](htt
 The upstream code is **not** copied or modified: `setup_upstream.sh` clones it, and `linattn/` swaps the attention
 layers of the loaded model while keeping the pretrained qkv/output weights.
 
-## Results so far (Kodak, TCM-Small)
+## Results (Kodak, TCM-Small, lambda = 0.013, mean ± std over 3 seeds)
 
-| | Value |
-|---|---|
-| BD-rate of our reproduction vs. published TCM-Small curve | +0.15 % |
-| BD-rate of our reproduction vs. our VTM-12.1 anchor | −12.08 % (paper: −7.39 % against its own anchor) |
-| Entropy-model attention share of CPU forward time (1 thread) | 8.3 % |
-| Forward latency change, linear attention in entropy model (20 layers) | +0.1 % |
-| … in transforms + hyperprior (18 layers), no fine-tuning | −20.7 % |
-| … everywhere (38 layers), no fine-tuning | −22.6 % |
+| Variant | bpp | PSNR (dB) | approx. BD-rate* vs control | CPU time, 1 thread (s) |
+|---|---|---|---|---|
+| Swin control (fine-tuned) | 0.4477 ± 0.0005 | 34.03 ± 0.01 | 0 | 14.53 ± 0.17 |
+| Linear-EM (20 entropy-model layers) | 0.4561 ± 0.0023 | 34.02 ± 0.02 | +2.09 ± 0.12 % | 15.71 ± 0.34 (+8.1 %) |
+| Linear-ED (18 encoder/decoder/hyperprior layers) | 0.4603 ± 0.0018 | 33.71 ± 0.02 | +9.87 ± 0.13 % | 13.25 ± 1.76 (−8.8 %) |
+| Linear-All (38 layers, timed only, not fine-tuned) | – | – | – | 12.33 ± 0.41 (−15.2 %) |
 
-Latency numbers are from 3 timed runs (std not recorded) and BD-rate after fine-tuning is still pending;
-see `results/`. Training and evaluation commands below produce the rest.
+* Approximate local BD-rate (one lambda only, see `scripts/aggregate.py`), not the full cubic-fit metric.
+The hypothesis (>= 20 % lower CPU latency at <= 2 % BD-rate loss) is **not supported**.
+Entropy-model attention is only 6.4 % of the CPU forward time, so replacing it cannot give a 20 % saving.
+Reproduction: our six-point TCM-Small curve is within +0.15 % BD-rate of the published curve.
+Without fine-tuning the replacements damage the model (`results/noft_ablation.csv`: Linear-ED −3.68 dB, +17.4 % bits).
+
+Files in `results/`: `summary.md|json|_tables.tex` (aggregate), `runs_eval/` (per-run and per-image Kodak CSVs, 3 seeds),
+`latency_t1.json`, `latency_t2.json` (10-run timings, 1 and 2 threads), `latency.json` (earlier 3-run session),
+`check_released.csv`, `tcm_n64_kodak.csv`, `paper_small_kodak.csv`, `vtm_results.json`, `noft_ablation.csv`, `runs_log.txt`.
 
 ## Setup
 
@@ -44,17 +49,21 @@ python scripts/bd_rate.py --ref results/vtm_results.json --test results/tcm_n64_
 # 3. CPU latency: component breakdown and attention variants (entropy / transforms / all)
 python scripts/profile_latency.py --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --threads 1 --runs 10
 
-# 4. Fine-tune a variant and its Swin control (same recipe, same seed), then evaluate
-python scripts/prepare_coco.py --src /path/to/coco/train2017 --out data/coco --n 5000 --val 100 --seed 42
-python scripts/finetune.py --data data/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 \
-       --scope transforms --epochs 5 --seed 42 --out runs/linear_transforms_s42     # --scope none = control
-python scripts/evaluate.py --data kodak --finetuned runs/linear_transforms_s42/checkpoint_best.pth.tar --out results/linear_transforms_s42.csv
+# 4. Fine-tuning grid: Swin control + entropy-only + transforms variants x 3 seeds (resumable), then aggregate
+python scripts/prepare_coco.py --src /path/to/coco/val2017 --out data/coco --n 5000 --val 100 --seed 42
+python scripts/run_experiments.py --data data/coco --kodak kodak --workdir runs --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --lambda 0.013 --epochs 2
+python scripts/aggregate.py --workdir runs --kodak kodak            # mean +- std, deltas vs control, per-image analysis
+python scripts/make_qualitative.py --kodak kodak --workdir runs --images kodim23 kodim15 kodim01
+
+# 4b. Ablation without fine-tuning (released weights, attention layers replaced)
+python scripts/evaluate.py --data kodak --N 64 --checkpoints checkpoints/tcm_n64_lambda0.013.pth.tar --scope entropy --out results/noft_entropy.csv
 
 # 5. Figures
 python scripts/make_figures.py --ours results/tcm_n64_kodak.csv --paper results/paper_small_kodak.csv \
        --vtm results/vtm_results.json --latency results/latency.json
 ```
-`--scope` is one of `none`, `entropy` (20 layers), `transforms` (18), `all` (38).
+Only one lambda is trained, so BD-rate for the variants is an *approximate local* BD-rate (see `scripts/aggregate.py`).
+`--scope` is one of `none`, `entropy` (20 layers, "Linear-EM" in the report), `transforms` (18 layers, "Linear-ED"), `all` (38).
 
 ## Layout
 
@@ -66,6 +75,7 @@ results/      measured Kodak curves, VTM-12.1 anchor, latency measurements
 ```
 
 ## Notes
-- Seed: 42 (`finetune.py --seed`). Released checkpoints are evaluated without retraining, so no seed variance applies.
+- Seeds 42, 123, 999 (`finetune.py --seed`); the standard deviation is the sample std (n = 3). Released checkpoints are evaluated without retraining, so no seed variance applies.
+- Hardware: fine-tuning and bpp/PSNR on a Colab NVIDIA T4; latency on a Colab CPU (Intel Xeon 2.20 GHz, 2 vCPUs, GPU hidden), 512×768 forward pass.
 - `time_s` in evaluation CSVs is seconds per image for encode + decode (the upstream script prints "ms" but the value is seconds).
 - TCM code: MIT licence, © jmliu206. VTM-12.1: JVET reference software (BSD-3-Clause).

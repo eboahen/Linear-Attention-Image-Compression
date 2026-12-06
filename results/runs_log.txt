@@ -1,0 +1,144 @@
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope none --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 42 --out /content/drive/MyDrive/LIC_TCM_project/runs/control_s42
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 38, 'linear': 0}
+epoch 0: train 1.4543  val loss 1.1498 bpp 0.555 mse 0.00070
+epoch 1: train 1.4338  val loss 1.1275 bpp 0.552 mse 0.00068
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/control_s42/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s42.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s42_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/control_s42 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.448 psnr=34.02 msssim_db=16.96 time_s=0.63
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s42.csv
+done control_s42 in 22.4 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope entropy --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 42 --out /content/drive/MyDrive/LIC_TCM_project/runs/linear_entropy_s42
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 18, 'linear': 20}
+epoch 0: train 1.4673  val loss 1.1597 bpp 0.567 mse 0.00070
+epoch 1: train 1.4407  val loss 1.1357 bpp 0.557 mse 0.00068
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/linear_entropy_s42/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s42.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s42_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/linear_entropy_s42 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.454 psnr=34.00 msssim_db=16.90 time_s=0.59
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s42.csv
+done linear_entropy_s42 in 22.1 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope transforms --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 42 --out /content/drive/MyDrive/LIC_TCM_project/runs/linear_transforms_s42
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 20, 'linear': 18}
+epoch 0: train 1.5576  val loss 1.2119 bpp 0.572 mse 0.00076
+epoch 1: train 1.5020  val loss 1.1865 bpp 0.567 mse 0.00073
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/linear_transforms_s42/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s42.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s42_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/linear_transforms_s42 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.460 psnr=33.70 msssim_db=16.61 time_s=0.61
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s42.csv
+done linear_transforms_s42 in 20.1 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope none --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 123 --out /content/drive/MyDrive/LIC_TCM_project/runs/control_s123
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 38, 'linear': 0}
+epoch 0: train 1.4454  val loss 1.1482 bpp 0.552 mse 0.00071
+epoch 1: train 1.4325  val loss 1.1262 bpp 0.553 mse 0.00068
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/control_s123/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s123.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s123_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/control_s123 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.447 psnr=34.03 msssim_db=16.95 time_s=0.61
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s123.csv
+done control_s123 in 22.5 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope entropy --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 123 --out /content/drive/MyDrive/LIC_TCM_project/runs/linear_entropy_s123
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 18, 'linear': 20}
+epoch 0: train 1.4602  val loss 1.1563 bpp 0.564 mse 0.00070
+epoch 1: train 1.4454  val loss 1.1344 bpp 0.562 mse 0.00068
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/linear_entropy_s123/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s123.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s123_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/linear_entropy_s123 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.458 psnr=34.04 msssim_db=16.95 time_s=0.61
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s123.csv
+done linear_entropy_s123 in 22.0 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope transforms --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 123 --out /content/drive/MyDrive/LIC_TCM_project/runs/linear_transforms_s123
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 20, 'linear': 18}
+epoch 0: train 1.5616  val loss 1.2099 bpp 0.568 mse 0.00076
+epoch 1: train 1.5029  val loss 1.1862 bpp 0.569 mse 0.00073
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/linear_transforms_s123/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s123.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s123_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/linear_transforms_s123 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.462 psnr=33.73 msssim_db=16.64 time_s=0.54
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s123.csv
+done linear_transforms_s123 in 20.0 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope none --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 999 --out /content/drive/MyDrive/LIC_TCM_project/runs/control_s999
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 38, 'linear': 0}
+epoch 0: train 1.4377  val loss 1.1501 bpp 0.559 mse 0.00070
+epoch 1: train 1.4352  val loss 1.1266 bpp 0.553 mse 0.00068
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/control_s999/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s999.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s999_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/control_s999 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.448 psnr=34.03 msssim_db=16.95 time_s=0.61
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/control_s999.csv
+done control_s999 in 22.4 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope entropy --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 999 --out /content/drive/MyDrive/LIC_TCM_project/runs/linear_entropy_s999
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 18, 'linear': 20}
+epoch 0: train 1.4602  val loss 1.1538 bpp 0.565 mse 0.00070
+epoch 1: train 1.4412  val loss 1.1335 bpp 0.559 mse 0.00068
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/linear_entropy_s999/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s999.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s999_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/linear_entropy_s999 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.456 psnr=34.01 msssim_db=16.91 time_s=0.57
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_entropy_s999.csv
+done linear_entropy_s999 in 21.9 min
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/finetune.py --data /content/coco --checkpoint checkpoints/tcm_n64_lambda0.013.pth.tar --N 64 --lambda 0.013 --scope transforms --epochs 2 --lr 0.0001 --lr-epochs 1 --batch-size 8 --seed 999 --out /content/drive/MyDrive/LIC_TCM_project/runs/linear_transforms_s999
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+attention layers: {'swin': 20, 'linear': 18}
+epoch 0: train 1.5574  val loss 1.2131 bpp 0.577 mse 0.00075
+epoch 1: train 1.5156  val loss 1.1869 bpp 0.567 mse 0.00073
++ /usr/bin/python3 /content/drive/MyDrive/LIC_TCM_project/lic-linear-attention/scripts/evaluate.py --data kodak --device cuda --finetuned /content/drive/MyDrive/LIC_TCM_project/runs/linear_transforms_s999/checkpoint_best.pth.tar --out /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s999.csv --per-image /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s999_per_image.csv --save-recon /content/drive/MyDrive/LIC_TCM_project/runs/recon/linear_transforms_s999 --recon-images kodim23 kodim15 kodim01 kodim13
+/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+checkpoint_best.pth.tar: bpp=0.459 psnr=33.69 msssim_db=16.61 time_s=0.56
+wrote /content/drive/MyDrive/LIC_TCM_project/runs/eval/linear_transforms_s999.csv
+done linear_transforms_s999 in 20.1 min

@@ -1,0 +1,5 @@
+variant,scope,layers_replaced,fine_tuned,bpp,psnr_db,msssim_db
+swin_released,none,0,no,0.455,34.14,17.02
+linear_entropy,entropy,20,no,0.504,34.09,16.96
+linear_transforms,transforms,18,no,0.534,30.46,15.12
+linear_all,all,38,no,0.5688,30.531,15.1396

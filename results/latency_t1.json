@@ -1,0 +1,47 @@
+{
+  "threads": 1,
+  "image": [
+    512,
+    768
+  ],
+  "breakdown_s": {
+    "analysis g_a": 6.14005813560002,
+    "hyper-analysis h_a": 0.026842119599996293,
+    "hyper-synthesis": 0.10948057859982327,
+    "entropy attention (SWAtten)": 0.9930616295997424,
+    "entropy convs (cc + lrp)": 1.2889363678998507,
+    "synthesis g_s": 6.958340443499901,
+    "remainder (coding, misc.)": 0.035139418700737224,
+    "total": 15.55185869350007
+  },
+  "variants": {
+    "none": {
+      "layers_swapped": 0,
+      "mean_s": 14.526481835199956,
+      "std_s": 0.1650924439702066,
+      "runs": 10,
+      "change_pct": 0.0
+    },
+    "entropy": {
+      "layers_swapped": 20,
+      "mean_s": 15.708863960400048,
+      "std_s": 0.3376025562018846,
+      "runs": 10,
+      "change_pct": 8.139494053783856
+    },
+    "transforms": {
+      "layers_swapped": 18,
+      "mean_s": 13.253529655600005,
+      "std_s": 1.7584456714559893,
+      "runs": 10,
+      "change_pct": -8.762976431880341
+    },
+    "all": {
+      "layers_swapped": 38,
+      "mean_s": 12.325383783200005,
+      "std_s": 0.4092922994102108,
+      "runs": 10,
+      "change_pct": -15.15231338854769
+    }
+  }
+}

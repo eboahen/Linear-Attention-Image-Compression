@@ -13,6 +13,7 @@ import csv
 import math
 import random
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -97,10 +98,11 @@ def main():
     sched = torch.optim.lr_scheduler.MultiStepLR(opt, args.lr_epochs, gamma=0.1)
 
     log = open(out / "log.csv", "w", newline="")
-    writer = csv.writer(log); writer.writerow(["epoch", "train_loss", "val_loss", "val_bpp", "val_mse"])
+    writer = csv.writer(log); writer.writerow(["epoch", "train_loss", "val_loss", "val_bpp", "val_mse", "epoch_s"])
     best = float("inf")
     for epoch in range(args.epochs):
         net.train()
+        t_epoch = time.perf_counter()
         running, steps = 0.0, 0
         for x in train_loader:
             x = x.to(args.device)
@@ -115,7 +117,7 @@ def main():
             running += res["loss"].item(); steps += 1
         sched.step()
         val = evaluate(net, val_loader, criterion, args.device)
-        writer.writerow([epoch, running / max(steps, 1), val["loss"], val["bpp"], val["mse"]]); log.flush()
+        writer.writerow([epoch, running / max(steps, 1), val["loss"], val["bpp"], val["mse"], time.perf_counter() - t_epoch]); log.flush()
         print(f"epoch {epoch}: train {running / max(steps, 1):.4f}  val loss {val['loss']:.4f} "
               f"bpp {val['bpp']:.3f} mse {val['mse']:.5f}", flush=True)
         state = {"state_dict": net.state_dict(), "N": args.N, "scope": args.scope,

@@ -1,0 +1,9 @@
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Variant} & \textbf{bpp} & \textbf{PSNR (dB)} & \textbf{MS-SSIM (dB)} & \textbf{$\Delta$PSNR (dB)} & \textbf{Approx.\ local BD-rate (\%)} \\
+\midrule
+Swin control (fine-tuned) & 0.448 $\pm$ 0.000 & 34.03 $\pm$ 0.01 & 16.95 $\pm$ 0.01 & -- & -- \\
+Linear, entropy model (20 layers) & 0.456 $\pm$ 0.002 & 34.02 $\pm$ 0.02 & 16.92 $\pm$ 0.03 & -0.01 $\pm$ 0.02 & 2.09 $\pm$ 0.12 \\
+Linear, transforms + hyperprior (18 layers) & 0.460 $\pm$ 0.002 & 33.71 $\pm$ 0.02 & 16.62 $\pm$ 0.02 & -0.32 $\pm$ 0.02 & 9.87 $\pm$ 0.13 \\
+\bottomrule
+\end{tabular}

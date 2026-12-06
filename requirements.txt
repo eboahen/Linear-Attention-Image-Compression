@@ -1,10 +1,14 @@
-torch>=2.1
-torchvision
-compressai>=1.2.4
-einops
-timm
-pytorch-msssim
-numpy
-pillow
-matplotlib
+# Versions used for the reported results (Google Colab, Python 3.13).
+# Fine-tuning used the CUDA build of PyTorch on a T4; latency used the CPU build (2.14.1+cpu).
+torch==2.14.1
+torchvision==0.29.1
+compressai==1.2.8
+einops==0.8.2
+timm==1.0.31
+pytorch-msssim==1.0.0
+numpy==1.26.4
+pillow==11.3.0
+scipy==1.16.3
+pandas==2.2.3
+matplotlib==3.10.0
 gdown

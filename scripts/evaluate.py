@@ -26,9 +26,10 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg")
 
 
 @torch.no_grad()
-def evaluate(net, image_paths, device):
+def evaluate(net, image_paths, device, recon_dir=None, recon_names=()):
+    """Real-bitstream evaluation. Returns (averages, per_image_rows)."""
     net.update()  # build entropy-coder tables
-    totals = dict(bpp=0.0, psnr=0.0, msssim_db=0.0, time_s=0.0)
+    per_image = []
     for path in image_paths:
         x = transforms.ToTensor()(Image.open(path).convert("RGB")).unsqueeze(0).to(device)
         x_pad, padding = pad_to_multiple(x, 128)
@@ -39,13 +40,19 @@ def evaluate(net, image_paths, device):
         dec = net.decompress(enc["strings"], enc["shape"])
         if device.startswith("cuda"):
             torch.cuda.synchronize()
-        totals["time_s"] += time.perf_counter() - t0
+        elapsed = time.perf_counter() - t0
         x_hat = crop_padding(dec["x_hat"], padding).clamp(0, 1)
         n_pixels = x.size(2) * x.size(3)
-        totals["bpp"] += sum(len(s[0]) for s in enc["strings"]) * 8.0 / n_pixels
-        totals["psnr"] += psnr(x, x_hat)
-        totals["msssim_db"] += msssim_db(x, x_hat)
-    return {k: v / len(image_paths) for k, v in totals.items()}
+        name = Path(path).stem
+        per_image.append({"image": name,
+                          "bpp": sum(len(s[0]) for s in enc["strings"]) * 8.0 / n_pixels,
+                          "psnr": psnr(x, x_hat), "msssim_db": msssim_db(x, x_hat), "time_s": elapsed})
+        if recon_dir and name in recon_names:
+            Path(recon_dir).mkdir(parents=True, exist_ok=True)
+            arr = (x_hat.squeeze(0).permute(1, 2, 0).cpu().numpy() * 255.0).round().astype("uint8")
+            Image.fromarray(arr).save(Path(recon_dir) / f"{name}.png")
+    keys = ("bpp", "psnr", "msssim_db", "time_s")
+    return {k: sum(r[k] for r in per_image) / len(per_image) for k in keys}, per_image
 
 
 def main():
@@ -59,6 +66,9 @@ def main():
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--threads", type=int, default=0, help="CPU threads (0 = PyTorch default)")
     ap.add_argument("--out", default="results/eval.csv")
+    ap.add_argument("--per-image", default=None, help="also write per-image rows to this CSV (checkpoint column included)")
+    ap.add_argument("--save-recon", default=None, help="folder to save decoded PNGs of --recon-images")
+    ap.add_argument("--recon-images", nargs="*", default=[], help="image stems, e.g. kodim23")
     args = ap.parse_args()
 
     if args.threads:
@@ -67,13 +77,14 @@ def main():
     if not images:
         sys.exit(f"no images found in {args.data}")
 
-    rows = []
+    rows, per_rows = [], []
     jobs = [(c, False) for c in args.checkpoints] + [(c, True) for c in args.finetuned]
     for ckpt, is_finetuned in jobs:
         net = load_finetuned(ckpt, args.device)[0] if is_finetuned else \
             load_tcm(ckpt, N=args.N, scope=args.scope, device=args.device)
-        res = evaluate(net, images, args.device)
+        res, per = evaluate(net, images, args.device, args.save_recon, set(args.recon_images))
         rows.append({"checkpoint": os.path.basename(ckpt), **res})
+        per_rows += [{"checkpoint": os.path.basename(ckpt), **r} for r in per]
         print(f"{rows[-1]['checkpoint']}: bpp={res['bpp']:.3f} psnr={res['psnr']:.2f} "
               f"msssim_db={res['msssim_db']:.2f} time_s={res['time_s']:.2f}", flush=True)
 
@@ -82,6 +93,12 @@ def main():
         w = csv.DictWriter(f, fieldnames=["checkpoint", "bpp", "psnr", "msssim_db", "time_s"])
         w.writeheader()
         w.writerows(rows)
+    if args.per_image:
+        Path(args.per_image).parent.mkdir(parents=True, exist_ok=True)
+        with open(args.per_image, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["checkpoint", "image", "bpp", "psnr", "msssim_db", "time_s"])
+            w.writeheader()
+            w.writerows(per_rows)
     print("wrote", args.out)
 
 
