@@ -21,7 +21,7 @@
 \title{Transformer-Based Learned Image Compression With Swin Entropy Models: Replacing Window Attention With Linear Attention}
 
 \author{\IEEEauthorblockN{Emmanuel Boahen (Project and Engineering Lead)\\ Nicholas Petrelli (Research Lead)}
-\IEEEauthorblockA{CISC 867: Deep Learning, Queen's University, Fall 2026 (Project P11)\\
+\IEEEauthorblockA{CISC 867: Deep Learning, Queen's University, Fall 2026 (Project P11) \quad Date: December 6, 2026\\
 Code: \url{https://github.com/eboahen/Linear-Attention-Image-Compression}}}
 
 \maketitle
@@ -268,8 +268,12 @@ We tested whether replacing Swin attention in the entropy model of TCM with line
 \section*{AI Tool Disclosure}
 We used Claude (Anthropic, claude.ai) to explain TCM and related papers, to write and debug the repository code (the linear-attention module and the fine-tuning, evaluation, and aggregation scripts), to plan experiments, and to draft and edit this report and the slides. We ran all experiments ourselves on Google Colab; every number in this report was produced by scripts in the repository from our own runs, and we checked the numbers against the output files and each cited claim against its source. \todo{each member: confirm or edit this paragraph so that it is accurate for what you did yourselves.}
 
+\clearpage
 \section*{Contribution Declaration}
-{\footnotesize
+Table~\ref{tab:contrib} lists the contribution of each team member.
+\begin{table}[!t]
+\caption{Contribution declaration}\label{tab:contrib}
+\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}l X c@{}}
 \toprule
 \textbf{Member} & \textbf{Contributions} & \textbf{\%} \\
@@ -277,15 +281,18 @@ We used Claude (Anthropic, claude.ai) to explain TCM and related papers, to writ
 Emmanuel Boahen & Method design, experiments, report Secs.~III--IV, data pipeline, code, README, reproducibility & 60\% \\
 Nicholas Petrelli & Literature review, ablations, figures & 40\% \\
 \bottomrule
-\end{tabularx}}
+\end{tabularx}
+\end{table}
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 
 \appendix
 \subsection*{A. Additional Results}
-\textbf{Per-seed results.} Kodak, $\lambda=0.013$, entries are bpp / PSNR (dB) / MS-SSIM (dB):
-\begin{center}\scriptsize
+\textbf{Per-seed results} are given in Table~\ref{tab:seeds} (Kodak, $\lambda=0.013$; entries are bpp / PSNR (dB) / MS-SSIM (dB)).
+\begin{table}[!t]
+\caption{Per-seed results on Kodak at $\lambda=0.013$ (bpp / PSNR in dB / MS-SSIM in dB)}\label{tab:seeds}
+\centering\scriptsize
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccc@{}}
 \toprule
@@ -296,10 +303,12 @@ Linear-EM (20) & 0.4539 / 34.00 / 16.90 & 0.4584 / 34.04 / 16.95 & 0.4559 / 34.0
 Linear-ED (18) & 0.4598 / 33.70 / 16.61 & 0.4623 / 33.73 / 16.64 & 0.4588 / 33.69 / 16.61 \\
 \bottomrule
 \end{tabular}}
-\end{center}
+\end{table}
 
-\textbf{CPU latency in both sessions} (mean $\pm$ standard deviation of 10 runs; the earlier session used 3 runs and recorded no deviation):
-\begin{center}\scriptsize
+\textbf{CPU latency in both sessions} is given in Table~\ref{tab:latboth} (the earlier session used 3 runs and recorded no deviation).
+\begin{table}[!t]
+\caption{CPU latency of the forward pass in both sessions (mean $\pm$ standard deviation of 10 runs; relative change to Swin in parentheses)}\label{tab:latboth}
+\centering\scriptsize
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccc@{}}
 \toprule
@@ -311,7 +320,7 @@ Linear-ED (18) & $13.25\pm1.76$ ($-8.8\%$) & $12.59\pm1.01$ ($-14.7\%$) & 8.76 (
 Linear-All (38) & $12.33\pm0.41$ ($-15.2\%$) & $12.87\pm0.81$ ($-12.8\%$) & 8.55 ($-22.6\%$) \\
 \bottomrule
 \end{tabular}}
-\end{center}
+\end{table}
 
 \textbf{Validation loss} on 100 COCO crops, epoch 1 to epoch 2, seed 42: control $1.150\to1.128$; Linear-EM $1.160\to1.136$; Linear-ED $1.212\to1.187$.
 
@@ -324,7 +333,7 @@ Linear-All (38) & $12.33\pm0.41$ ($-15.2\%$) & $12.87\pm0.81$ ($-12.8\%$) & 8.55
   \item[$\boxtimes$] The GitHub repository is public and linked in the header.
   \item[$\boxtimes$] No hard-coded absolute paths in the scripts (all paths are command-line arguments).
   \item[$\boxtimes$] Datasets: Kodak is documented; the COCO subset is sampled by \texttt{scripts/prepare\_coco.py}.
-  \item[$\boxtimes$] Released TCM checkpoints are fetched by \texttt{scripts/download\_checkpoints.py}; fine-tuned checkpoints are not included (size) and are reproduced by the one-command grid.
+  \item[$\boxtimes$] Released TCM checkpoints are fetched by \texttt{scripts/download\_checkpoints.py}; the fine-tuned checkpoints (three variants, three seeds) are shared through the Google Drive link in the README and can also be reproduced by the one-command grid.
 \end{itemize}
 
 \end{document}

@@ -25,6 +25,17 @@ Files in `results/`: `summary.md|json|_tables.tex` (aggregate), `runs_eval/` (pe
 `latency_t1.json`, `latency_t2.json` (10-run timings, 1 and 2 threads), `latency.json` (earlier 3-run session),
 `check_released.csv`, `tcm_n64_kodak.csv`, `paper_small_kodak.csv`, `vtm_results.json`, `noft_ablation.csv`, `runs_log.txt`.
 
+## Model checkpoints
+
+The fine-tuned checkpoints (3 variants × 3 seeds, about 3 GB in total) are too large for GitHub and are shared on Google Drive:
+https://drive.google.com/drive/folders/1sPqI7GMf6wz8knJKW8C2g8iVEdqd5lpN?usp=sharing
+
+Each subfolder is one run (`control_s42`, `linear_entropy_s42`, `linear_transforms_s42`, and the same for seeds 123 and 999).
+`checkpoint_best.pth.tar` is the checkpoint with the lowest validation loss and is the one evaluated for the reported results;
+`checkpoint_latest.pth.tar` is the last epoch. The released TCM weights are fetched with `scripts/download_checkpoints.py`.
+To evaluate a fine-tuned checkpoint (the attention scope is stored inside the file):
+`python scripts/evaluate.py --data kodak --finetuned runs/linear_entropy_s42/checkpoint_best.pth.tar --out results/eval.csv`
+
 ## Setup
 
 ```bash
