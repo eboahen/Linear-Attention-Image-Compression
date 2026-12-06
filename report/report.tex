@@ -1,0 +1,330 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\newcommand{\todo}[1]{\textcolor{red}{[\textbf{TODO:} #1]}}
+\newcommand{\bd}{BD-rate$^{*}$}
+\setlist{nosep,leftmargin=*}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Transformer-Based Learned Image Compression With Swin Entropy Models: Replacing Window Attention With Linear Attention}
+
+\author{\IEEEauthorblockN{Emmanuel Boahen (Project and Engineering Lead)\\ Nicholas Petrelli (Research Lead)}
+\IEEEauthorblockA{CISC 867: Deep Learning, Queen's University, Fall 2026 (Project P11)\\
+Code: \url{https://github.com/eboahen/Linear-Attention-Image-Compression}}}
+
+\maketitle
+
+\begin{abstract}
+Recent learned image compression (LIC) models outperform the Versatile Video Coding (VVC) reference encoder in rate--distortion performance, but their decoding cost on central processing units (CPUs) limits practical deployment. We investigate whether the shifted-window (Swin) self-attention of the Transformer--CNN Mixture (TCM) model of Liu et al.\ can be replaced by linear attention to reduce CPU latency by at least 20\% at a cost of at most 2\% Bj\o ntegaard-delta rate (BD-rate). We reproduce TCM-Small on the Kodak dataset, build a VVC Test Model (VTM) 12.1 anchor, and fine-tune three models under an identical recipe with three random seeds: a Swin control; a variant with linear attention in the 20 attention layers of the entropy model (Linear-EM); and, as an extension, a variant with linear attention in the 18 attention layers of the encoder, decoder, and hyperprior networks (Linear-ED). At the Lagrange multiplier $\lambda=0.013$, Linear-EM preserves reconstruction quality (PSNR change $-0.01\pm0.02$~dB) but raises the bitrate by an approximate $2.09\pm0.12\%$ (\bd{}) and increases latency by 8.1\%, because entropy-model attention accounts for only 6.4\% of the 15.6~s forward pass. Linear-ED reduces latency by 9--15\% but loses $0.32\pm0.02$~dB (approximate \bd{} $+9.87\pm0.13\%$). Without fine-tuning, the same replacements degrade the model by up to 3.7~dB, so adaptation is essential. Neither variant satisfies both goals, so the hypothesis is not supported. We contribute a component-level latency profile and a failure analysis showing that smooth, low-bitrate images incur the largest degradation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+learned image compression, linear attention, entropy model, Swin Transformer, CPU latency, BD-rate
+\end{IEEEkeywords}
+
+\section{Introduction}
+Learned image compression (LIC) encodes an image with a neural network, called the \emph{encoder}, into a compact latent representation, which is quantised and entropy coded under a probability model that is also learned; a second network, the \emph{decoder}, reconstructs the image. Recently, models built on Transformer layers~\cite{vaswani2017} have outperformed the reference encoder of Versatile Video Coding (VVC)~\cite{bross2021vvc} in rate--distortion terms~\cite{zhu2022swint,zou2022stf,liu2023tcm,xu2024wcawlic}. These results are usually obtained and timed on graphics processing units (GPUs), whereas the cost that decides whether a codec is usable on an ordinary device is the decoding time on a central processing unit (CPU).
+
+Our baseline is the Transformer--CNN Mixture model (TCM) of Liu et al.~\cite{liu2023tcm}, referred to as Swin-ChARM in our project proposal. TCM uses window-based self-attention~\cite{liu2021swin} in its encoder, decoder, and entropy model. Window attention costs time linear in the number of image tokens, but it adds window partitioning, cyclic shifting, masking, and relative-position-bias lookups, which are memory-bound operations on CPUs. Linear attention~\cite{katharopoulos2020linear} avoids these operations. This motivates the research question of our proposal: \emph{does replacing the shifted-window attention in the channel-wise entropy model of TCM with linear attention reduce CPU latency by at least 20\% at a Bj\o ntegaard-delta rate (BD-rate) cost of at most 2\%, compared with a control fine-tuned under the same recipe?}
+
+Profiling the baseline showed early that attention in the entropy model occupies a small share of the CPU time (Section~\ref{sec:lat}), which limits what any change to it can achieve. We therefore also evaluate the same replacement in the attention layers of the encoder, decoder, and hyperprior networks, where most of the time is spent. This extension goes beyond the proposal and is reported separately.
+
+In summary, our contributions are:
+\begin{itemize}
+  \item We reproduce TCM-Small on Kodak within $+0.15\%$ BD-rate of the published curve and build our own VVC Test Model (VTM) 12.1 anchor (Section~\ref{sec:setup}).
+  \item We implement a drop-in linear-attention replacement for the window-attention layers of TCM that reuses the pretrained projection weights, and we compare it with a Swin control fine-tuned under an identical recipe, for three seeds and two placements of the replacement (Section~\ref{sec:method}).
+  \item We show that neither placement meets the hypothesis: replacing attention in the entropy model costs an approximate $+2.09\pm0.12\%$ BD-rate and increases CPU latency by 8.1\%, whereas replacing it in the encoder, decoder, and hyperprior networks reduces latency by 9--15\% at $+9.87\pm0.13\%$ BD-rate (Section~\ref{sec:main}).
+  \item We provide a component-level CPU latency profile of TCM, which bounds the gain obtainable from any entropy-model change, and a failure analysis relating the losses to image content (Sections~\ref{sec:lat} and~\ref{sec:fail}).
+\end{itemize}
+
+\section{Related Work}
+\subsection{Hyperprior, Context, and Channel-Wise Entropy Models}
+Ball\'e et al.~\cite{balle2017} trained an autoencoder end to end for rate and distortion, and later introduced the scale hyperprior~\cite{balle2018}, in which a second autoencoder predicts the scale of a Gaussian model for each latent element. Minnen et al.~\cite{minnen2018} combined this hyperprior with an autoregressive context over previously decoded latents, and Cheng et al.~\cite{cheng2020} added discretised Gaussian mixture likelihoods and attention modules. Spatial autoregression is accurate but sequential and therefore slow to decode. Channel-wise autoregressive models~\cite{minnen2020channel} split the latent into channel groups (\emph{slices}) that condition on earlier slices, which keeps decoding parallel across positions. ELIC~\cite{he2022elic} found that latent energy concentrates in the first channels and used unevenly sized groups with a checkerboard spatial context, reaching $-7.88\%$ BD-rate against VTM-12.1 on Kodak with fast decoding. These models rely on convolutions; we keep the structure of a channel-wise model and study only the attention operator inside it.
+
+\subsection{Transformer-Based Compression Models}
+Zhu et al.~\cite{zhu2022swint} replaced convolutional transforms by Swin Transformer~\cite{liu2021swin} blocks combined with a channel-wise entropy model, and Zou et al.~\cite{zou2022stf} placed window-attention blocks symmetrically in the encoder and decoder. Xu et al.~\cite{xu2024wcawlic} add window-partitioned channel attention and Haar-wavelet downsampling to enlarge the receptive field. Entroformer~\cite{qian2022entroformer} instead uses a Transformer as the entropy model, and Efficient Contextformer~\cite{koyuncu2024econtextformer} accelerates Transformer context modelling through its decoding schedule (parallel groupings and key--value caching) rather than through the attention operator. TCM~\cite{liu2023tcm} combines parallel Transformer and CNN branches in each block with a channel-wise entropy model whose attention modules (SWAtten) operate on channel-squeezed slices; it reports $-12.30\%$ BD-rate on Kodak against VTM-12.1 and is our baseline. Buthelezi and Tapamo~\cite{buthelezi2025swin} use a Swin hyperprior on a coarse token grid, trained on about 1,000 images. Compared with this group, we propose no new architecture; we test whether a cheaper attention operator preserves the performance of a strong one.
+
+\subsection{Efficient and Linear Attention}
+Softmax self-attention~\cite{vaswani2017} has cost quadratic in the number of tokens; Swin~\cite{liu2021swin} reduces it to linear by restricting attention to local windows. Katharopoulos et al.~\cite{katharopoulos2020linear} replace the softmax by a kernel feature map so that $\mathrm{softmax}(QK^{\top})V$ becomes $\phi(Q)(\phi(K)^{\top}V)$, with cost linear in sequence length and global context; Performers~\cite{choromanski2021} approximate softmax with random features. In compression, LALIC~\cite{feng2025lalic} applies bidirectional RWKV linear attention in both the transforms and the channel-wise entropy model and reports $-15.26\%$ BD-rate against VTM-9.1 on Kodak. It is the closest prior work, but it changes several components at once, trains its models separately, and its released code calls CUDA unconditionally inside the attention forward pass, so we could not run it on a CPU. We isolate the replacement inside one fixed baseline, compare against a control fine-tuned identically, and measure CPU latency directly.
+
+\section{Method}\label{sec:method}
+\subsection{Problem Formulation and Notation}
+Table~\ref{tab:notation} defines the notation. Given an image $x\in[0,1]^{H\times W\times 3}$, the encoder $g_a$ produces a latent $y=g_a(x)$ of size $\tfrac{H}{16}\times\tfrac{W}{16}\times M$, which is quantised to $\hat y=\lfloor y\rceil$. The hyper-encoder $h_a$ maps $y$ to a smaller hyper-latent $z$, quantised to $\hat z$, and the hyper-decoder $h_s$ turns $\hat z$ into features that, together with already decoded slices of $\hat y$, parameterise a Gaussian probability model $p(\hat y\mid\hat z)$ for the entropy coder. The decoder $g_s$ reconstructs $\hat x=g_s(\hat y)$. The term \emph{transform} in LIC literature denotes this pair of learned neural networks ($g_a$ and $g_s$); it does not refer to wavelet or cosine transforms. To avoid ambiguity we write ``encoder'' and ``decoder'' in the remainder of this paper. We seek parameters that minimise rate plus weighted distortion, and ask whether replacing the attention operator in selected layers of a trained TCM preserves this trade-off while reducing the CPU time $T$ (seconds per forward pass).
+
+\begin{table}[!t]
+\caption{Notation}\label{tab:notation}
+\centering\footnotesize
+\begin{tabular}{@{}p{0.2\linewidth}p{0.74\linewidth}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+$x,\hat x$ & input image and reconstruction, $H\times W\times3$ \\
+$g_a, g_s$ & encoder (analysis transform) and decoder (synthesis transform) \\
+$h_a, h_s$ & hyper-encoder and hyper-decoder (hyperprior networks) \\
+$y,\hat y$ & latent and quantised latent, $\frac{H}{16}\times\frac{W}{16}\times M$ \\
+$z,\hat z$ & hyper-latent and quantised hyper-latent \\
+$M$ & number of latent channels ($M=320$) \\
+$S$ & number of channel slices ($S=5$, each of $M/S=64$ channels) \\
+$N$ & channel-width parameter of the released code: $N=64$ is TCM-Small; the TCM paper's width is $C=2N$ \\
+$\lambda$ & Lagrange multiplier weighting distortion against rate; larger $\lambda$ gives higher bitrate and quality \\
+$R$, $D$ & rate in bits per pixel (bpp) and distortion (mean squared error) \\
+$n$, $d_h$ & number of tokens ($h\cdot w$) and dimension per attention head \\
+$\phi(\cdot)$ & feature map of linear attention, $\phi(u)=\mathrm{elu}(u)+1$ \\
+\bd{} & approximate local BD-rate against the control (Section~\ref{sec:setup}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baseline Architecture (TCM)}
+We use the authors' PyTorch implementation of TCM~\cite{liu2023tcm} and its released mean-squared-error (MSE) checkpoints, with CompressAI~\cite{begaint2020compressai} for entropy coding. The model has $N=64$ (TCM-Small) and one released model per $\lambda\in\{0.0025,0.0035,0.0067,0.013,0.025,0.05\}$. Its networks are built from \emph{TCM blocks}: each block splits its feature map into a convolutional branch (residual blocks) and a Transformer branch (one window multi-head self-attention layer), and fuses them again. The attention layer of a block is either window attention (W-MSA) or shifted-window attention (SW-MSA), and consecutive blocks alternate between the two. Counting the attention layers of the 38-layer model (Fig.~\ref{fig:layers}):
+\begin{itemize}
+  \item the encoder $g_a$ has three stages of two TCM blocks, i.e.\ 6 attention layers, and the decoder $g_s$ mirrors it with another 6;
+  \item the hyperprior has 2 layers in the hyper-encoder $h_a$ and 4 in the hyper-decoder $h_s$ (two networks, for mean and scale, of 2 layers each);
+  \item the channel-wise entropy model processes the $S=5$ slices of $\hat y$ in turn; for each slice, one SWAtten module predicts the mean and another the scale, each containing one W-MSA and one SW-MSA layer, giving $5\times2\times2=20$ layers.
+\end{itemize}
+Thus 18 attention layers lie in the encoder, decoder, and hyperprior networks (the networks that map pixels to latents and back), and 20 lie in the entropy model.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.93\textwidth]{figures/fig_layers.pdf}
+\caption{Location of the 38 attention layers of TCM-Small. Blue: the 18 layers of the encoder, decoder, and hyperprior networks (replaced in Linear-ED). Orange: the 20 layers of the channel-wise entropy model (replaced in Linear-EM). Each stage consists of two TCM blocks with one attention layer each (window and shifted-window attention).}
+\label{fig:layers}
+\end{figure*}
+
+\subsection{Training Objective}
+Fine-tuning minimises the rate--distortion loss
+\begin{equation}
+\begin{split}\mathcal{L}&=R+\lambda\cdot255^2\cdot D,\\ R&=\frac{-\log_2 p(\hat y\mid\hat z)-\log_2 p(\hat z)}{HW},\quad D=\mathrm{MSE}(x,\hat x),\end{split}
+\label{eq:loss}
+\end{equation}
+where $x,\hat x\in[0,1]$ and $\lambda=0.013$ is the multiplier of the released model whose operating point (about 0.45 bpp) we adapt. A second Adam optimiser minimises CompressAI's auxiliary loss, which fits the quantiles of the factorised prior of $\hat z$.
+
+\subsection{Proposed Modification: Linear Attention}
+We replace a window-attention layer by global linear attention over all $n=h\cdot w$ tokens of its feature map, with $\phi(u)=\mathrm{elu}(u)+1$. For each head, with query, key, and value vectors $q_i,k_i,v_i\in\mathbb{R}^{d_h}$ at token $i$,
+\begin{equation}
+o_i=\frac{\phi(q_i)^{\top}\sum_{j=1}^{n}\phi(k_j)\,v_j^{\top}}{\phi(q_i)^{\top}\sum_{j=1}^{n}\phi(k_j)+\epsilon},
+\label{eq:linattn}
+\end{equation}
+so the sums over $j$ are computed once and shared by all tokens. The new layer reuses the fused query--key--value projection and the output projection of the original, so the pretrained weights load without missing keys; only the relative-position bias tables of window attention are dropped. We load the Swin weights first, then swap layers, then fine-tune. We define three variants:
+\begin{itemize}
+  \item \textbf{Linear-EM}: the 20 entropy-model layers (the test in the proposal);
+  \item \textbf{Linear-ED}: the 18 encoder, decoder, and hyperprior layers (our extension);
+  \item \textbf{Linear-All}: all 38 layers (timed only).
+\end{itemize}
+\textbf{Hypothesis.} Removing partitioning, shifting, masking, and bias lookups lowers CPU latency by at least 20\%, and fine-tuning recovers the quality so that the \bd{} loss is at most 2\%. Because window attention is already linear in $n$, any gain is a constant factor and cannot exceed the share of time occupied by the replaced layers.
+
+\section{Experiments}
+\subsection{Experimental Setup}\label{sec:setup}
+Table~\ref{tab:setup} lists the setup. The test data are the 24 Kodak images~\cite{kodak1993}, denoted kodim01 to kodim24, none of which is used for training.
+
+\textbf{Approximate BD-rate.} The Bj\o ntegaard delta~\cite{bjontegaard2001} requires several rate--distortion points per codec, but we fine-tuned at a single $\lambda$. We therefore move each variant's (bpp, PSNR) point to the PSNR of the control along the local slope $s=d\ln(\text{bpp})/d\,\text{PSNR}=0.209$ of the released TCM-Small curve around $\lambda=0.013$:
+\begin{equation}
+\text{\bd{}}=\Big(\frac{R_v}{R_c}\,e^{-s\,(P_v-P_c)}-1\Big)\cdot100\%,
+\end{equation}
+paired by seed, where $R_v,P_v$ are the bitrate and PSNR of the variant and $R_c,P_c$ those of the control. This is a local approximation of BD-rate (marked $^{*}$), not the full cubic-fit metric; Section~\ref{sec:limits} discusses its consequences.
+
+\begin{table*}[!t]
+\caption{Experimental setup. The grid comprises three variants and three seeds, i.e.\ nine fine-tuning runs at one $\lambda$.}\label{tab:setup}
+\centering\footnotesize
+\begin{tabular}{@{}p{0.17\textwidth}p{0.78\textwidth}@{}}
+\toprule
+\textbf{Setting} & \textbf{Value} \\
+\midrule
+Test data & Kodak~\cite{kodak1993}, 24 images of $768\times512$ (padded to a multiple of 128 and cropped after decoding) \\
+Fine-tuning data & 4,858 training and 100 validation images sampled from COCO val2017~\cite{lin2014coco} (shorter side $\geq256$ pixels; sampling seed 42) \\
+Metrics & bpp from the real bitstream (encode and decode with the arithmetic coder); PSNR (dB); MS-SSIM in dB, $-10\log_{10}(1-\text{MS-SSIM})$; approximate BD-rate (\bd{}) \\
+Baselines & TCM-Small published curve~\cite{liu2023tcm}; VTM-12.1 intra coding, QP 22--47 (our run, CompressAI benchmark); TCM-Small released weights (our reproduction); Swin control fine-tuned like the variants \\
+Optimiser & Adam, learning rate $10^{-4}$ (main network) and $10^{-3}$ (auxiliary loss); learning rate $\times0.1$ after the first epoch; gradient-norm clipping at 1.0 \\
+Batch, crops, epochs & batch size 8; random $256\times256$ crops; 2 epochs ($\approx$1,216 iterations); the checkpoint with the lowest validation loss is evaluated \\
+Seeds & 42, 123, 999 (the standard deviation is the sample standard deviation over seeds, $n=3$) \\
+Hardware & Fine-tuning and bpp/PSNR evaluation: Google Colab NVIDIA T4 GPU (about 22 minutes per run). Latency: Colab CPU with the GPU hidden, 1 and 2 threads, $512\times768$ input, forward pass only, 10 timed runs after one warm-up run (Intel Xeon CPU at 2.20~GHz, 2~virtual CPUs) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Main Results}\label{sec:main}
+Table~\ref{tab:main} reports the main comparison at $\lambda=0.013$ and Fig.~\ref{fig:rd} the rate--distortion curves.
+
+\begin{table*}[!t]
+\caption{Main results on Kodak at $\lambda=0.013$ (TCM-Small). Fine-tuned rows: mean $\pm$ standard deviation over three seeds (quality, bitrate, \bd{}) and over ten timing runs (CPU forward time, one thread; latency does not depend on the weight values). The best fine-tuned entry per column is in bold. The first three rows are single points taken from curves; VTM is interpolated at 0.455 bpp from our six-point curve. $^{*}$Approximate local BD-rate against the Swin control.}\label{tab:main}
+\centering\footnotesize
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+\textbf{Method} & \textbf{bpp} & \textbf{PSNR (dB)}$\uparrow$ & \textbf{MS-SSIM (dB)}$\uparrow$ & \textbf{\bd{} (\%)}$\downarrow$ & \textbf{CPU time (s)}$\downarrow$ \\
+\midrule
+VTM-12.1~\cite{bross2021vvc} (our run, at 0.455 bpp) & 0.455 & 33.68 & 16.27 & --- & --- \\
+TCM-Small, published~\cite{liu2023tcm} & 0.455 & 34.18 & n/a & --- & --- \\
+TCM-Small, released weights (our reproduction) & 0.455 & 34.14 & 17.02 & --- & --- \\
+\midrule
+Swin control (fine-tuned) & $0.4477\pm0.0005$ & $\mathbf{34.03\pm0.01}$ & $\mathbf{16.95\pm0.01}$ & 0 & $14.53\pm0.17$ \\
+Linear-EM (20 layers) & $0.4561\pm0.0023$ & $34.02\pm0.02$ & $16.92\pm0.03$ & $\mathbf{+2.09\pm0.12}$ & $15.71\pm0.34$ \\
+Linear-ED (18 layers, extension) & $0.4603\pm0.0018$ & $33.71\pm0.02$ & $16.62\pm0.02$ & $+9.87\pm0.13$ & $\mathbf{13.25\pm1.76}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.82\textwidth]{figures/fig_rd_final.pdf}
+\caption{Rate--distortion performance on Kodak. (a)~Our TCM-Small reproduction (released weights) matches the published curve and lies above our VTM-12.1 anchor; the grey band marks the zoomed region. (b)~Zoom near $\lambda=0.013$: fine-tuning moves the Swin control slightly along the curve; Linear-EM lies close to the local rate--distortion slope of the control (dotted), Linear-ED falls below it. Small markers are single seeds; large open markers are seed means.}
+\label{fig:rd}
+\end{figure*}
+
+\textbf{Reproduction.} Our six-point TCM-Small curve is within $+0.15\%$ BD-rate of the published curve (Fig.~\ref{fig:rd}a). Against our VTM-12.1 anchor, the released weights save about 12\% of the bitrate; the published points give $-12.2\%$ against the same anchor, whereas the TCM paper reports $-7.4\%$ against its own VTM configuration, so the gap lies in the anchor and not in our TCM numbers. We verified the measurement pipeline by decoding a real bitstream: at $\lambda=0.013$ it yields 0.455 bpp and 34.14~dB, against 34.18~dB published.
+
+\textbf{Quality and rate.} The control, fine-tuned with the recipe used for the variants, ends within 0.11~dB and 1.6\% of the bits of the released weights, so the recipe itself does not damage the model. Linear-EM leaves PSNR unchanged ($-0.01\pm0.02$~dB) but raises the bitrate by $1.86\pm0.59\%$, which corresponds to $+2.09\pm0.12\%$ \bd{}: just above the 2\% budget, with all three seeds in agreement. Linear-ED costs $0.32\pm0.02$~dB and $2.80\pm0.51\%$ bits, i.e.\ $+9.87\pm0.13\%$ \bd{}, about five times the budget and clearly outside seed variation.
+
+\textbf{Verdict.} The hypothesis requires at least 20\% lower latency and at most 2\% \bd{}. The variant that keeps quality (Linear-EM) is not faster (Section~\ref{sec:lat}), and the variant that is faster (Linear-ED) loses quality. The hypothesis is therefore not supported in this setting.
+
+\subsection{CPU Latency}\label{sec:lat}
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.82\textwidth]{figures/fig_latency_final.pdf}
+\caption{CPU latency of TCM-Small for a $512\times768$ forward pass. (a)~Time per component at one thread, measured with module hooks (the total of 15.55~s is slightly above the 14.5~s of the plain timing in (b)). (b)~Latency of the Swin baseline and the three replacement variants at one and two threads; bars are means of 10 runs, whiskers one standard deviation, labels the change relative to the Swin baseline with the same thread count. Released weights are used; latency does not depend on fine-tuning.}
+\label{fig:lat}
+\end{figure*}
+
+Fig.~\ref{fig:lat}a shows where the time is spent. The encoder $g_a$ and decoder $g_s$ take 84\% of the forward time, the convolutions of the entropy model 8\%, and the attention of the entropy model only 6.4\%. Replacing entropy-model attention can therefore not reach a 20\% reduction even if it were free (Amdahl's law). Fig.~\ref{fig:lat}b confirms this: Linear-EM was slower, by 8.1\% with one thread and 10.9\% with two. Linear-ED was faster by 8.8\% (one thread) and 14.7\% (two threads), with a large run-to-run spread ($\pm1.76$~s at one thread), and Linear-All by 15.2\% and 12.8\%. An earlier measurement on a different Colab machine (3 timed runs after warm-up, baseline 11.0~s) gave $+0.1\%$ for Linear-EM and $-20.7\%$ and $-22.6\%$ for Linear-ED and Linear-All, so the speed-up of Linear-ED is machine dependent, roughly 9--23\%; we use the 10-run measurement as the primary result.
+
+\subsection{Ablation Study}
+We ablate \emph{where} linear attention is applied, one placement at a time, starting from the Swin control (Table~\ref{tab:abl}). We also evaluate each replacement without any fine-tuning, which isolates the contribution of the adaptation step. The effects of the two placements cannot be tested for additivity after fine-tuning, because Linear-All was timed but not fine-tuned (GPU quota was exhausted).
+
+\begin{table*}[!t]
+\caption{Ablation over the placement of the linear-attention replacement, Kodak, $\lambda=0.013$. Quality: mean $\pm$ standard deviation over three seeds; time: mean $\pm$ standard deviation over ten runs, one thread. Rows without fine-tuning are single deterministic evaluations of the released weights with the attention layers replaced. $^{\dagger}$Not computed: the local slope used for \bd{} is valid only for small PSNR gaps.}\label{tab:abl}
+\centering\footnotesize
+\begin{tabular}{@{}lccccrc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Layers replaced} & \textbf{Fine-tuned} & \textbf{PSNR (dB)} & \textbf{bpp} & \textbf{\bd{} (\%)} & \textbf{CPU time (s)} \\
+\midrule
+Swin control & 0 & yes & $34.03\pm0.01$ & $0.4477\pm0.0005$ & 0 & $14.53\pm0.17$ \\
+Linear-EM & 20 (entropy model) & yes & $34.02\pm0.02$ & $0.4561\pm0.0023$ & $+2.09\pm0.12$ & $15.71\pm0.34$ \\
+Linear-ED & 18 (encoder, decoder, hyperprior) & yes & $33.71\pm0.02$ & $0.4603\pm0.0018$ & $+9.87\pm0.13$ & $13.25\pm1.76$ \\
+Linear-All & 38 (all) & not run & --- & --- & --- & $12.33\pm0.41$ \\
+\midrule
+Swin, released weights & 0 & no (released) & 34.14 & 0.455 & --- & $14.53\pm0.17$ \\
+Linear-EM & 20 (entropy model) & no & 34.09 & 0.504 & n/a$^{\dagger}$ & $15.71\pm0.34$ \\
+Linear-ED & 18 (encoder, decoder, hyperprior) & no & 30.46 & 0.534 & n/a$^{\dagger}$ & $13.25\pm1.76$ \\
+Linear-All & 38 (all) & no & 30.53 & 0.569 & n/a$^{\dagger}$ & $12.33\pm0.41$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Effect of fine-tuning.} Without fine-tuning, replacing the attention is damaging: Linear-EM leaves PSNR almost unchanged ($-0.05$~dB) but needs 10.8\% more bits (0.504 against 0.455 bpp), Linear-ED loses 3.68~dB and needs 17.4\% more bits, and Linear-All loses 3.61~dB and needs 25.0\% more. Fine-tuning for two epochs reduces these penalties to $+1.86\%$ bits for Linear-EM and to $-0.32$~dB for Linear-ED (relative to the control), so adaptation is essential, and the remaining gaps are small compared with the initial damage. Replacing the entropy-model layers mainly increases the bitrate, whereas replacing the encoder and decoder layers mainly lowers the PSNR, which supports the view that the two placements affect different parts of the rate--distortion trade-off.
+
+\textbf{Effect of placement.} Linear-EM has the smallest quality cost and no speed benefit; Linear-ED is where both the speed gain and the quality loss lie, so the two goals pull in opposite directions. The cost is uneven per layer: 18 encoder, decoder, and hyperprior layers lose 0.32~dB, while 20 entropy-model layers lose none, which is consistent with the attention in the encoder and decoder carrying image detail that global averaging blurs (a hypothesis we did not test directly).
+
+\subsection{Qualitative Analysis}
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.66\textwidth]{figures/fig_qualitative_final.pdf}
+\caption{Decoded $96\times96$ crops (the most detailed region of each image), seed 42, $\lambda=0.013$. Columns: original, Swin control, Linear-EM, Linear-ED; the PSNR below each reconstruction refers to the whole image. Linear-EM is visually indistinguishable from the control. Linear-ED softens fine structure: the feather barbs and pupil in kodim23, the stripes of the red band in kodim15, and the brick texture in kodim01.}
+\label{fig:qual}
+\end{figure*}
+
+Fig.~\ref{fig:qual} illustrates what the numbers mean. The control and Linear-EM look the same (0.05~dB or less apart on these images). Linear-ED is visibly softer on fine structure: the regular stripes in kodim15 are partly washed out (34.26 against 34.80~dB), and the feather barbs and eye in kodim23 are smoothed (36.51 against 36.95~dB). Colour and large shapes are preserved, so the loss is of high-frequency detail and not of content.
+
+\subsection{Failure Analysis}\label{sec:fail}
+Fig.~\ref{fig:perimage} relates the per-image effect to a simple measure of image detail, the mean gradient magnitude.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.82\textwidth]{figures/fig_perimage.pdf}
+\caption{Per-image effect of the replacement on Kodak (mean over three seeds). (a)~Linear-ED: PSNR change against image detail. (b)~Linear-EM: relative bitrate change against image detail. Numbers label kodim images.}
+\label{fig:perimage}
+\end{figure*}
+
+\textbf{Failure type 1: smooth, low-bitrate images pay the most extra bits (Linear-EM).} Linear-EM increases the bitrate by 3.3--3.9\% on kodim03, 23, 07, and 12 (control bitrates 0.18--0.29 bpp), but by only 1.1--1.7\% on the four most detailed images, with PSNR unchanged; the Spearman correlation between detail and relative bitrate change is $\rho=-0.82$ ($n=24$). \emph{Why (our interpretation):} in smooth images most latent elements are close to zero and cost few bits, so a slightly less peaked probability estimate costs relatively more, and global linear attention mixes information from the whole slice instead of the sharp local context that window attention provides. \emph{Mitigation:} add a depth-wise convolution branch beside the linear attention, or fine-tune longer.
+
+\textbf{Failure type 2: fine, regular detail is lost (Linear-ED).} Linear-ED loses 0.43--0.59~dB on kodim04, 03, 15, 07, and 23, and the loss correlates with low detail and low rate (Spearman $\rho=+0.59$ between detail and PSNR change; $\rho=+0.64$ with the control bitrate). kodim15 loses 0.56~dB at only $+0.9\%$ bits, so the damage is distortion and not rate; Fig.~\ref{fig:qual} shows it as softened stripes and barbs. \emph{Why (hypothesis):} softmax attention can concentrate on a few matching positions, which preserves periodic structure, whereas the non-negative kernel feature map spreads weight more evenly and yields smoother outputs. \emph{Mitigation:} keep Swin attention in the last decoder stages, where detail is restored (a hybrid), or add a local-window term to the global linear attention.
+
+\textbf{Failure type 3: no latency gain, and noisy timing (Linear-EM, shared CPU).} Entropy-model attention operates on channel-squeezed slices, where window attention is already cheap, while linear attention over $h\cdot w$ tokens adds feature-map and matrix-product work, so Linear-EM is 8--11\% slower. The spread is also large on a shared CPU (up to 3.4~s), and two sessions gave Linear-ED changes of $-8.8\%$ and $-20.7\%$. \emph{Mitigation:} fuse the feature map into the matrix product, and time on a dedicated CPU with medians.
+
+\textbf{Failure type 4: under-trained variants (hypothesis).} The validation loss of Linear-ED was still decreasing at the end of fine-tuning (1.212 to 1.187 for seed 42, against 1.150 to 1.128 for the control), so part of its quality gap may stem from the two-epoch budget. This was not tested with a longer run. \emph{Mitigation:} longer fine-tuning, or distillation from the Swin model.
+
+\section{Discussion}
+The hypothesis of the proposal, a 20\% CPU speed-up at no more than 2\% BD-rate loss from replacing attention in the entropy model, was not confirmed. The latency half fails for a structural reason: entropy-model attention accounts for 6.4\% of the time, so the largest possible saving is bounded far below 20\%, and the measured effect is a slowdown. The quality half is a near miss: $+2.09\pm0.12\%$ exceeds 2\%, and since PSNR is unchanged the loss arises in rate. This agrees with the view in the related work that the entropy model is where bits are saved or wasted~\cite{he2022elic,minnen2020channel}, and adds that its attention is not where time is spent. The extension shows the converse: the speed lies in the encoder and decoder, but there Swin attention appears to matter for detail, in line with the gains that Transformer layers bring in STF and TCM~\cite{zou2022stf,liu2023tcm}. LALIC~\cite{feng2025lalic} reports gains from a different linear operator trained from scratch; ours replaces attention in a trained Swin model with two epochs of adaptation, so the results are not in conflict.
+
+Lessons: profile before training (it predicted the Linear-EM result), time repeatedly on the target machine, and compare against a control fine-tuned identically. With more time we would fine-tune Linear-All and a hybrid variant, evaluate all six $\lambda$ values for a true BD-rate, train longer to test failure type 4, and time on a dedicated CPU.
+
+\subsection{Limitations}\label{sec:limits}
+\begin{itemize}
+  \item \textbf{One $\lambda$ and an approximate BD-rate.} Fine-tuning used $\lambda=0.013$ only, so \bd{} is a local approximation along the slope of the released curve, not the cubic-fit BD-rate, and it assumes the same local slope for all variants.
+  \item \textbf{Short fine-tuning.} Two epochs on 4,858 COCO images adapt the replaced models much less than training from scratch would; Linear-ED in particular may be under-trained.
+  \item \textbf{Latency scope.} Forward pass only (no arithmetic coding), TCM-Small, one image size, 1--2 threads, on a shared Colab CPU whose model we could not control; the two sessions differ by up to 12 percentage points for Linear-ED. No GPU latency or parameter counts were measured.
+  \item \textbf{Evaluation scope.} Kodak only (24 images), PSNR and MS-SSIM only, no CLIC dataset; the three seeds vary only the fine-tuning run (data order and crops), not the pretrained weights, so $n=3$ gives rough standard deviations.
+  \item \textbf{Dropped relative-position bias} in the replaced layers may account for part of the loss; we did not ablate it.
+\end{itemize}
+
+\section{Conclusion}
+We tested whether replacing Swin attention in the entropy model of TCM with linear attention gives at least 20\% lower CPU latency at no more than 2\% BD-rate loss. With three seeds and a control fine-tuned identically, the replacement preserved quality but cost an approximate $+2.09\pm0.12\%$ BD-rate and increased latency by 8\%; the same replacement in the encoder, decoder, and hyperprior networks reduced latency by 9--15\% but cost $+9.87\pm0.13\%$ BD-rate. The hypothesis is therefore not supported, and the latency profile explains why: entropy-model attention is a small share of the CPU time. A natural follow-up is a hybrid that keeps local detail (linear attention plus a local convolution) in the encoder and decoder, fine-tuned longer for all six $\lambda$ values and timed on a dedicated CPU.
+
+\section*{AI Tool Disclosure}
+We used Claude (Anthropic, claude.ai) to explain TCM and related papers, to write and debug the repository code (the linear-attention module and the fine-tuning, evaluation, and aggregation scripts), to plan experiments, and to draft and edit this report and the slides. We ran all experiments ourselves on Google Colab; every number in this report was produced by scripts in the repository from our own runs, and we checked the numbers against the output files and each cited claim against its source. \todo{each member: confirm or edit this paragraph so that it is accurate for what you did yourselves.}
+
+\section*{Contribution Declaration}
+{\footnotesize
+\begin{tabularx}{\columnwidth}{@{}l X c@{}}
+\toprule
+\textbf{Member} & \textbf{Contributions} & \textbf{\%} \\
+\midrule
+Emmanuel Boahen & Method design, experiments, report Secs.~III--IV, data pipeline, code, README, reproducibility & 60\% \\
+Nicholas Petrelli & Literature review, ablations, figures & 40\% \\
+\bottomrule
+\end{tabularx}}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\subsection*{A. Additional Results}
+\textbf{Per-seed results.} Kodak, $\lambda=0.013$, entries are bpp / PSNR (dB) / MS-SSIM (dB):
+\begin{center}\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Variant} & \textbf{seed 42} & \textbf{seed 123} & \textbf{seed 999} \\
+\midrule
+Swin control & 0.4479 / 34.02 / 16.96 & 0.4472 / 34.03 / 16.95 & 0.4481 / 34.03 / 16.95 \\
+Linear-EM (20) & 0.4539 / 34.00 / 16.90 & 0.4584 / 34.04 / 16.95 & 0.4559 / 34.01 / 16.91 \\
+Linear-ED (18) & 0.4598 / 33.70 / 16.61 & 0.4623 / 33.73 / 16.64 & 0.4588 / 33.69 / 16.61 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\textbf{CPU latency in both sessions} (mean $\pm$ standard deviation of 10 runs; the earlier session used 3 runs and recorded no deviation):
+\begin{center}\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Variant} & \textbf{1 thread (s)} & \textbf{2 threads (s)} & \textbf{Earlier VM, 1 thread (s)} \\
+\midrule
+Swin & $14.53\pm0.17$ & $14.76\pm0.06$ & 11.04 \\
+Linear-EM (20) & $15.71\pm0.34$ ($+8.1\%$) & $16.36\pm3.38$ ($+10.9\%$) & 11.06 ($+0.1\%$) \\
+Linear-ED (18) & $13.25\pm1.76$ ($-8.8\%$) & $12.59\pm1.01$ ($-14.7\%$) & 8.76 ($-20.7\%$) \\
+Linear-All (38) & $12.33\pm0.41$ ($-15.2\%$) & $12.87\pm0.81$ ($-12.8\%$) & 8.55 ($-22.6\%$) \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\textbf{Validation loss} on 100 COCO crops, epoch 1 to epoch 2, seed 42: control $1.150\to1.128$; Linear-EM $1.160\to1.136$; Linear-ED $1.212\to1.187$.
+
+\subsection*{B. Reproducibility Checklist}
+\begin{itemize}
+  \item[$\boxtimes$] \texttt{README.md} explains how to reproduce the results; \texttt{scripts/run\_experiments.py} runs the whole grid (fine-tuning and evaluation) with one command, and \texttt{scripts/aggregate.py} produces the tables.
+  \item[$\boxtimes$] \texttt{requirements.txt} pins the versions used on Colab (Python 3.13, PyTorch 2.14.1, CompressAI 1.2.8, timm 1.0.31, NumPy 1.26.4).
+  \item[$\boxtimes$] Seeds 42, 123, 999 are fixed and documented.
+  \item[$\boxtimes$] Results are mean $\pm$ standard deviation over three independent runs (latency: 10 timing runs).
+  \item[$\boxtimes$] The GitHub repository is public and linked in the header.
+  \item[$\boxtimes$] No hard-coded absolute paths in the scripts (all paths are command-line arguments).
+  \item[$\boxtimes$] Datasets: Kodak is documented; the COCO subset is sampled by \texttt{scripts/prepare\_coco.py}.
+  \item[$\boxtimes$] Released TCM checkpoints are fetched by \texttt{scripts/download\_checkpoints.py}; fine-tuned checkpoints are not included (size) and are reproduced by the one-command grid.
+\end{itemize}
+
+\end{document}

@@ -15,7 +15,7 @@ layers of the loaded model while keeping the pretrained qkv/output weights.
 | Linear-ED (18 encoder/decoder/hyperprior layers) | 0.4603 ± 0.0018 | 33.71 ± 0.02 | +9.87 ± 0.13 % | 13.25 ± 1.76 (−8.8 %) |
 | Linear-All (38 layers, timed only, not fine-tuned) | – | – | – | 12.33 ± 0.41 (−15.2 %) |
 
-* Approximate local BD-rate (one lambda only, see `scripts/aggregate.py`), not the full cubic-fit metric.
+\* Approximate local BD-rate (one lambda only, see `scripts/aggregate.py`), not the full cubic-fit metric.
 The hypothesis (>= 20 % lower CPU latency at <= 2 % BD-rate loss) is **not supported**.
 Entropy-model attention is only 6.4 % of the CPU forward time, so replacing it cannot give a 20 % saving.
 Reproduction: our six-point TCM-Small curve is within +0.15 % BD-rate of the published curve.
@@ -71,7 +71,8 @@ Only one lambda is trained, so BD-rate for the variants is an *approximate local
 linattn/      attention.py (LinearAttention, swap_attention) · model.py (load TCM) · metrics.py (PSNR, MS-SSIM, BD-rate)
 scripts/      evaluate · finetune · profile_latency · prepare_coco · vtm_anchor.sh · bd_rate · make_figures · download_checkpoints
 tests/        test_bd_rate.py (numpy) · test_attention.py (PyTorch)
-results/      measured Kodak curves, VTM-12.1 anchor, latency measurements
+results/      Kodak curves, VTM-12.1 anchor, 3-seed per-run/per-image CSVs, summary, latency (10-run), no-fine-tuning ablation
+report/       final IEEE-format report (LaTeX source and figures)
 ```
 
 ## Notes
