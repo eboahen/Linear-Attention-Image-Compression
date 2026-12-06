@@ -5,3 +5,4 @@ runs/
 figures/
 __pycache__/
 *.pyc
+!report/figures/
